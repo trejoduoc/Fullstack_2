@@ -1,276 +1,266 @@
-import React, { useState, useEffect } from 'react';
-import { Container, Row, Col, Card, Form, Button, Table, Badge } from 'react-bootstrap';
-import { useNavigate } from 'react-router-dom';
+import React, { useEffect, useState } from 'react';
+import { Alert, Badge, Button, Card, Col, Container, Form, Row, Spinner, Table } from 'react-bootstrap';
 import { ProductService } from '../services/dataService';
+import { validateProduct } from '../services/productValidation';
+
+const EMPTY_PRODUCT = {
+  name: '',
+  category: 'Accesorios',
+  price: '',
+  stock: '',
+  offer: false,
+  description: '',
+};
 
 const AdminPanel = () => {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [userRole, setUserRole] = useState(null); // 'user' or 'admin'
-  const [userName, setUserName] = useState('');
-  const [user, setUser] = useState({ username: '', password: '' });
   const [products, setProducts] = useState([]);
-  const [newProduct, setNewProduct] = useState({ name: '', category: 'Accesorios', price: '', description: '' });
+  const [newProduct, setNewProduct] = useState(EMPTY_PRODUCT);
   const [editingId, setEditingId] = useState(null);
-  const [showWelcome, setShowWelcome] = useState(false);
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    const savedUser = localStorage.getItem('nomadico_user');
-    if (savedUser) {
-      const userData = JSON.parse(savedUser);
-      setUserRole(userData.role);
-      setUserName(userData.name);
-      setIsLoggedIn(true);
-      if (userData.role === 'admin') loadProducts();
-    }
-  }, []);
-
-  const handleLogin = (e) => {
-    e.preventDefault();
-    let userData = null;
-
-    if (user.username === 'admin' && user.password === '123') {
-      userData = { name: 'Administrador', role: 'admin' };
-    } else if (user.username === 'sebastian' && user.password === '123') {
-      userData = { name: 'Sebastian', role: 'user' };
-    }
-
-    if (userData) {
-      setUserRole(userData.role);
-      setUserName(userData.name);
-      setIsLoggedIn(true);
-      setShowWelcome(true);
-      localStorage.setItem('nomadico_user', JSON.stringify(userData));
-      if (userData.role === 'admin') loadProducts();
-    } else {
-      alert('Credenciales incorrectas.');
-    }
-  };
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [validationErrors, setValidationErrors] = useState({});
 
   const loadProducts = async () => {
-    const data = await ProductService.getAll();
-    setProducts(data);
+    setLoading(true);
+    try {
+      setProducts(await ProductService.getAll());
+      setError('');
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleCreateOrUpdate = async (e) => {
-    e.preventDefault();
-    if (editingId) {
-      await ProductService.update(editingId, newProduct);
-      setEditingId(null);
-    } else {
-      await ProductService.create(newProduct);
+  useEffect(() => {
+    let active = true;
+    ProductService.getAll()
+      .then((data) => {
+        if (active) {
+          setProducts(data);
+          setError('');
+        }
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => { active = false; };
+  }, []);
+
+  const updateField = (field, value) => {
+    setNewProduct((current) => ({ ...current, [field]: value }));
+    setValidationErrors((current) => ({ ...current, [field]: '' }));
+  };
+
+  const resetForm = () => {
+    setNewProduct(EMPTY_PRODUCT);
+    setEditingId(null);
+    setValidationErrors({});
+  };
+
+  const handleCreateOrUpdate = async (event) => {
+    event.preventDefault();
+    setSuccess('');
+    const errors = validateProduct(newProduct);
+    setValidationErrors(errors);
+    if (Object.keys(errors).length > 0) return;
+
+    const product = {
+      ...newProduct,
+      name: newProduct.name.trim(),
+      price: Number(newProduct.price),
+      stock: Number(newProduct.stock),
+    };
+
+    setSubmitting(true);
+    try {
+      if (editingId) {
+        await ProductService.update(editingId, product);
+        setSuccess('Producto actualizado correctamente.');
+      } else {
+        await ProductService.create(product);
+        setSuccess('Producto creado correctamente.');
+      }
+      resetForm();
+      await loadProducts();
+    } catch (requestError) {
+      setError(requestError.message);
+    } finally {
+      setSubmitting(false);
     }
-    setNewProduct({ name: '', category: 'Accesorios', price: '', description: '' });
-    loadProducts();
   };
 
   const handleDelete = async (id) => {
-    if (window.confirm('¿Estás seguro de eliminar este producto?')) {
+    if (!window.confirm('¿Estás seguro de eliminar este producto?')) return;
+    setError('');
+    setSuccess('');
+    try {
       await ProductService.delete(id);
-      loadProducts();
+      setSuccess('Producto eliminado correctamente.');
+      await loadProducts();
+    } catch (requestError) {
+      setError(requestError.message);
     }
   };
 
   const startEdit = (product) => {
     setEditingId(product.id);
-    setNewProduct({ ...product });
+    setNewProduct({
+      ...product,
+      price: String(product.price),
+      stock: String(product.stock),
+    });
+    setValidationErrors({});
+    setError('');
+    setSuccess('');
   };
-
-  if (!isLoggedIn) {
-    return (
-      <Container className="d-flex justify-content-center align-items-center" style={{ minHeight: '80vh' }}>
-        <Card className="product-card p-4 shadow-lg" style={{ width: '400px' }}>
-          <div className="text-center mb-4">
-            <h2 className="catalog-title">Acceso Sistema</h2>
-            <p className="text-white-50">Ingresa tus credenciales</p>
-          </div>
-          <Form onSubmit={handleLogin}>
-            <Form.Group className="mb-3">
-              <Form.Label className="text-white">Usuario</Form.Label>
-              <Form.Control
-                type="text"
-                className="bg-dark text-white border-warning"
-                value={user.username}
-                onChange={(e) => setUser({...user, username: e.target.value})}
-              />
-            </Form.Group>
-            <Form.Group className="mb-4">
-              <Form.Label className="text-white">Contraseña</Form.Label>
-              <Form.Control
-                type="password"
-                className="bg-dark text-white border-warning"
-                value={user.password}
-                onChange={(e) => setUser({...user, password: e.target.value})}
-              />
-            </Form.Group>
-            <Button variant="outdoor" className="btn-outdoor w-100" type="submit">
-              Ingresar
-            </Button>
-          </Form>
-        </Card>
-      </Container>
-    );
-  }
 
   return (
     <Container className="py-5">
-      {showWelcome && (
-        <div className="position-fixed top-0 start-50 translate-middle-x" style={{ zIndex: 10000 }}>
-          <Card className="product-card p-4 text-center shadow-lg animate-fade-in" style={{ width: '300px' }}>
-            <h3 className="catalog-title">¡Hola, {userName}! 👋</h3>
-            <p className="text-white">Bienvenido a Nomadico Outdoor</p>
-            <Button variant="warning" size="sm" onClick={() => setShowWelcome(false)}>Entendido</Button>
-          </Card>
-        </div>
-      )}
-
-      <div className="d-flex justify-content-between align-items-center mb-5">
-        <h2 className="catalog-title">
-          {userRole === 'admin' ? `Hola, ${userName}! 👋` : `Hola, ${userName}`}
-        </h2>
-        <Button variant="outline-danger" onClick={() => {
-          localStorage.removeItem('nomadico_user');
-          setIsLoggedIn(false);
-        }}>Cerrar Sesión</Button>
+      <div className="mb-4">
+        <h1 className="catalog-title">Administración de inventario</h1>
+        <p className="text-white-50">Los cambios se guardan en la base de datos del servidor.</p>
       </div>
 
-      {userRole === 'admin' ? (
-        <Row>
-          <Col lg={12} className="mb-4">
-            <Row className="g-3">
-              <Col md={4}>
-                <Card className="product-card p-3 text-center">
-                  <h6 className="text-white-50">Ventas Estimadas</h6>
-                  <h3 className="catalog-title">$1,250,000</h3>
-                </Card>
-              </Col>
-              <Col md={4}>
-                <Card className="product-card p-3 text-center">
-                  <h6 className="text-white-50">Consultas IA más comunes</h6>
-                  <h3 className="catalog-title">"Carpas"</h3>
-                </Card>
-              </Col>
-              <Col md={4}>
-                <Card className="product-card p-3 text-center">
-                  <h6 className="text-white-50">Producto más visto</h6>
-                  <h3 className="catalog-title">Chaquetón Montaña</h3>
-                </Card>
-              </Col>
-            </Row>
-          </Col>
+      {error && <Alert variant="danger" role="alert">{error}</Alert>}
+      {success && <Alert variant="success" role="status">{success}</Alert>}
 
-          <Col lg={4} className="mb-4">
-            <Card className="product-card p-3">
-              <h4 className="catalog-title mb-3">{editingId ? 'Editar Producto' : 'Agregar Producto'}</h4>
-              <Form onSubmit={handleCreateOrUpdate}>
-                <Form.Group className="mb-3">
-                  <Form.Label className="text-white">Nombre</Form.Label>
-                  <Form.Control
-                    className="bg-dark text-white border-warning"
-                    value={newProduct.name}
-                    onChange={(e) => setNewProduct({...newProduct, name: e.target.value})}
-                    required
-                  />
-                </Form.Group>
-                <Form.Group className="mb-3">
-                  <Form.Label className="text-white">Categoría</Form.Label>
-                  <Form.Select
-                    className="bg-dark text-white border-warning"
-                    value={newProduct.category}
-                    onChange={(e) => setNewProduct({...newProduct, category: e.target.value})}
-                  >
-                    <option value="Alquiler">Alquiler</option>
-                    <option value="Reacondicionado">Reacondicionado</option>
-                    <option value="Accesorios">Accesorios</option>
-                  </Form.Select>
-                </Form.Group>
-                <Form.Group className="mb-3">
-                  <Form.Label className="text-white">Precio ($)</Form.Label>
-                  <Form.Control
-                    type="number"
-                    className="bg-dark text-white border-warning"
-                    value={newProduct.price}
-                    onChange={(e) => setNewProduct({...newProduct, price: e.target.value})}
-                    required
-                  />
-                </Form.Group>
-                <Form.Group className="mb-4">
-                  <Form.Label className="text-white">Descripción</Form.Label>
-                  <Form.Control
-                    as="textarea"
-                    rows={3}
-                    className="bg-dark text-white border-warning"
-                    value={newProduct.description}
-                    onChange={(e) => setNewProduct({...newProduct, description: e.target.value})}
-                  />
-                </Form.Group>
-                <div className="d-flex gap-2">
-                  <Button variant="outdoor" className="btn-outdoor w-100" type="submit">
-                    {editingId ? 'Actualizar' : 'Guardar'}
-                  </Button>
-                  {editingId && (
-                    <Button variant="secondary" onClick={() => {
-                      setEditingId(null);
-                      setNewProduct({ name: '', category: 'Accesorios', price: '', description: '' });
-                    }}>
-                      Cancelar
-                    </Button>
-                  )}
-                </div>
-              </Form>
-            </Card>
-          </Col>
+      <Row className="g-4">
+        <Col lg={4}>
+          <Card className="product-card p-3">
+            <h2 className="catalog-title h4 mb-3">{editingId ? 'Editar producto' : 'Agregar producto'}</h2>
+            <Form onSubmit={handleCreateOrUpdate} noValidate>
+              <Form.Group className="mb-3" controlId="productName">
+                <Form.Label className="text-white">Nombre</Form.Label>
+                <Form.Control
+                  type="text"
+                  autoComplete="off"
+                  maxLength={120}
+                  value={newProduct.name}
+                  isInvalid={Boolean(validationErrors.name)}
+                  onChange={(event) => updateField('name', event.target.value)}
+                />
+                <Form.Control.Feedback type="invalid">{validationErrors.name}</Form.Control.Feedback>
+              </Form.Group>
 
-          <Col lg={8}>
-            <Card className="product-card p-3">
-              <h4 className="catalog-title mb-3">Lista de Inventario</h4>
-              <Table responsive className="text-white">
+              <Form.Group className="mb-3" controlId="productCategory">
+                <Form.Label className="text-white">Categoría</Form.Label>
+                <Form.Select
+                  value={newProduct.category}
+                  isInvalid={Boolean(validationErrors.category)}
+                  onChange={(event) => updateField('category', event.target.value)}
+                >
+                  <option value="Alquiler">Alquiler</option>
+                  <option value="Reacondicionado">Reacondicionado</option>
+                  <option value="Accesorios">Accesorios</option>
+                </Form.Select>
+                <Form.Control.Feedback type="invalid">{validationErrors.category}</Form.Control.Feedback>
+              </Form.Group>
+
+              <Form.Group className="mb-3" controlId="productPrice">
+                <Form.Label className="text-white">Precio ($)</Form.Label>
+                <Form.Control
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={newProduct.price}
+                  isInvalid={Boolean(validationErrors.price)}
+                  onChange={(event) => updateField('price', event.target.value)}
+                />
+                <Form.Control.Feedback type="invalid">{validationErrors.price}</Form.Control.Feedback>
+              </Form.Group>
+
+              <Form.Group className="mb-3" controlId="productStock">
+                <Form.Label className="text-white">Stock</Form.Label>
+                <Form.Control
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={newProduct.stock}
+                  isInvalid={Boolean(validationErrors.stock)}
+                  onChange={(event) => updateField('stock', event.target.value)}
+                />
+                <Form.Control.Feedback type="invalid">{validationErrors.stock}</Form.Control.Feedback>
+              </Form.Group>
+
+              <Form.Group className="mb-3" controlId="productDescription">
+                <Form.Label className="text-white">Descripción</Form.Label>
+                <Form.Control
+                  as="textarea"
+                  rows={3}
+                  maxLength={1000}
+                  value={newProduct.description || ''}
+                  onChange={(event) => updateField('description', event.target.value)}
+                />
+              </Form.Group>
+
+              <Form.Check
+                className="text-white mb-4"
+                id="productOffer"
+                label="Producto en oferta"
+                checked={Boolean(newProduct.offer)}
+                onChange={(event) => updateField('offer', event.target.checked)}
+              />
+
+              <div className="d-flex gap-2">
+                <Button variant="outdoor" className="btn-outdoor flex-grow-1" type="submit" disabled={submitting}>
+                  {submitting ? <Spinner size="sm" animation="border" aria-label="Guardando" /> : editingId ? 'Actualizar' : 'Guardar'}
+                </Button>
+                {editingId && <Button variant="secondary" type="button" onClick={resetForm}>Cancelar</Button>}
+              </div>
+            </Form>
+          </Card>
+        </Col>
+
+        <Col lg={8}>
+          <Card className="product-card p-3">
+            <h2 className="catalog-title h4 mb-3">Inventario</h2>
+            {loading ? (
+              <div className="text-center py-4" role="status">
+                <Spinner animation="border" variant="warning" />
+                <span className="visually-hidden">Cargando productos...</span>
+              </div>
+            ) : (
+              <Table responsive className="text-white" aria-label="Inventario de productos">
                 <thead className="text-warning">
-                  <tr style={{ borderBottom: '2px solid var(--ocre-arcilla)' }}>
+                  <tr>
                     <th>ID</th>
                     <th>Nombre</th>
                     <th>Categoría</th>
                     <th>Precio</th>
+                    <th>Stock</th>
                     <th className="text-center">Acciones</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {products.map(p => (
-                    <tr key={p.id} style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-                      <td>{p.id}</td>
-                      <td>{p.name}</td>
-                      <td><Badge bg="info">{p.category}</Badge></td>
-                      <td>${p.price}</td>
+                  {products.map((product) => (
+                    <tr key={product.id}>
+                      <td>{product.id}</td>
+                      <td>{product.name}</td>
+                      <td><Badge bg="info">{product.category}</Badge></td>
+                      <td>${product.price}</td>
+                      <td>{product.stock}</td>
                       <td className="text-center">
                         <div className="d-flex gap-2 justify-content-center">
-                          <Button variant="outline-light" size="sm" onClick={() => startEdit(p)}>✏️</Button>
-                          <Button variant="outline-danger" size="sm" onClick={() => handleDelete(p.id)}>🗑️</Button>
+                          <Button variant="outline-light" size="sm" aria-label={`Editar ${product.name}`} onClick={() => startEdit(product)}>Editar</Button>
+                          <Button variant="outline-danger" size="sm" aria-label={`Eliminar ${product.name}`} onClick={() => handleDelete(product.id)}>Eliminar</Button>
                         </div>
                       </td>
                     </tr>
                   ))}
+                  {products.length === 0 && <tr><td colSpan="6" className="text-center">No hay productos registrados.</td></tr>}
                 </tbody>
               </Table>
-            </Card>
-          </Col>
-        </Row>
-      ) : (
-        <Row className="justify-content-center">
-          <Col md={8}>
-            <Card className="product-card p-5 text-center">
-              <h3 className="catalog-title">¡Hola, {userName}! 👋</h3>
-              <p className="text-white fs-5">Bienvenido a tu área personal de cliente.</p>
-              <p className="text-white-50">Aquí puedes ver tus compras recientes y gestionar tu perfil.</p>
-              <div className="mt-4 p-3 bg-dark rounded border border-warning">
-                <p className="m-0">Estado de cuenta: <Badge bg="success">Activo</Badge></p>
-              </div>
-              <Button variant="outdoor" className="btn-outdoor mt-4" onClick={() => navigate('/productos')}>
-                Seguir Comprando
-              </Button>
-            </Card>
-          </Col>
-        </Row>
-      )}
+            )}
+          </Card>
+        </Col>
+      </Row>
     </Container>
   );
 };

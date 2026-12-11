@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
-import { Container, Row, Col, Card, Button, Carousel, Badge } from 'react-bootstrap';
+import { Alert, Container, Row, Col, Card, Button, Carousel, Badge } from 'react-bootstrap';
 import { ProductService, addToCart } from '../services/dataService';
 
 const ProductDetail = () => {
@@ -8,6 +8,7 @@ const ProductDetail = () => {
   const [product, setProduct] = useState(null);
   const [relatedProducts, setRelatedProducts] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   // MAPEADO EXACTO de imágenes para asegurar que se vean
   const getProductImages = (productName) => {
@@ -36,8 +37,10 @@ const ProductDetail = () => {
   useEffect(() => {
     const fetchProductData = async () => {
       try {
-        const allProducts = await ProductService.getAll();
-        const currentProduct = allProducts.find(p => p.id === parseInt(id));
+        const [currentProduct, allProducts] = await Promise.all([
+          ProductService.getById(id),
+          ProductService.getAll(),
+        ]);
 
         if (currentProduct) {
           setProduct(currentProduct);
@@ -47,8 +50,8 @@ const ProductDetail = () => {
           const related = allProducts.filter(p => suggestedIds.includes(p.id));
           setRelatedProducts(related);
         }
-      } catch (error) {
-        console.error("Error cargando el producto:", error);
+      } catch (requestError) {
+        setError(requestError.message);
       } finally {
         setLoading(false);
       }
@@ -68,7 +71,12 @@ const ProductDetail = () => {
   }
 
   if (!product) {
-    return <Container className="text-center mt-5"><h2 className="catalog-title">Producto no encontrado</h2><Link to="/productos" className="btn btn-primary">Volver al catálogo</Link></Container>;
+    return (
+      <Container className="text-center mt-5">
+        {error ? <Alert variant="danger" role="alert">{error}</Alert> : <h2 className="catalog-title">Producto no encontrado</h2>}
+        <Link to="/productos" className="btn btn-primary">Volver al catálogo</Link>
+      </Container>
+    );
   }
 
   const images = getProductImages(product.name);

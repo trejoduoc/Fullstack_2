@@ -1,0 +1,26 @@
+# Dependencies and generated output
+**/node_modules/
+**/dist/
+**/target/
+coverage/
+*.db
+
+# Local configuration
+.env
+.env.*
+!.env.example
+
+# Local exam material: keep the provided PDFs out of GitHub
+/Examen Final Transversal.pdf
+/Rúbrica Explicada.pdf
+/Nomadico_Frontend.zip
+/Nomadico_Backend.zip
+
+# Personal study notes and historical presentation material
+/guia-de-estudio.md
+/guia-de-estudio.pdf
+/temario.txt
+/link repo github.txt
+/bitacora/BITACORA_PROGRESO.md
+/bitacora/GUION_PRESENTACION_COMPLETO.md
+/bitacora/*.pdf

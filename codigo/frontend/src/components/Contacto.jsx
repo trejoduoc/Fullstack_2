@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Container, Row, Col, Form, Button, Alert } from 'react-bootstrap';
+import { validateContactForm } from '../services/contactValidation';
 
 const Contacto = () => {
   const [formData, setFormData] = useState({
@@ -13,6 +14,7 @@ const Contacto = () => {
 
   const [enviado, setEnviado] = useState(false);
   const [error, setError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -25,10 +27,10 @@ const Contacto = () => {
   const handleSubmit = (e) => {
     e.preventDefault();
     setError('');
-
-    const { nombre, apellido, email, mensaje } = formData;
-    if (!nombre || !apellido || !email || !mensaje) {
-      setError('Por favor, completa todos los campos obligatorios.');
+    const errors = validateContactForm(formData);
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      setError('Por favor, revisa los campos marcados.');
       return;
     }
 
@@ -42,6 +44,7 @@ const Contacto = () => {
       asunto: '',
       mensaje: ''
     });
+    setFieldErrors({});
 
     setTimeout(() => setEnviado(false), 5000);
   };
@@ -100,11 +103,16 @@ const Contacto = () => {
                     <Form.Control
                       type="text"
                       name="nombre"
+                      autoComplete="given-name"
+                      maxLength={80}
+                      required
                       value={formData.nombre}
+                      isInvalid={Boolean(fieldErrors.nombre)}
                       onChange={handleChange}
                       placeholder="Tu nombre"
                       style={inputStyle}
                     />
+                    <Form.Control.Feedback type="invalid">{fieldErrors.nombre}</Form.Control.Feedback>
                   </Form.Group>
                 </Col>
 
@@ -116,11 +124,16 @@ const Contacto = () => {
                     <Form.Control
                       type="text"
                       name="apellido"
+                      autoComplete="family-name"
+                      maxLength={80}
+                      required
                       value={formData.apellido}
+                      isInvalid={Boolean(fieldErrors.apellido)}
                       onChange={handleChange}
                       placeholder="Tu apellido"
                       style={inputStyle}
                     />
+                    <Form.Control.Feedback type="invalid">{fieldErrors.apellido}</Form.Control.Feedback>
                   </Form.Group>
                 </Col>
 
@@ -133,11 +146,16 @@ const Contacto = () => {
                     <Form.Control
                       type="email"
                       name="email"
+                      autoComplete="email"
+                      maxLength={254}
+                      required
                       value={formData.email}
+                      isInvalid={Boolean(fieldErrors.email)}
                       onChange={handleChange}
                       placeholder="correo@ejemplo.com"
                       style={inputStyle}
                     />
+                    <Form.Control.Feedback type="invalid">{fieldErrors.email}</Form.Control.Feedback>
                   </Form.Group>
                 </Col>
 
@@ -149,6 +167,8 @@ const Contacto = () => {
                     <Form.Control
                       type="tel"
                       name="telefono"
+                      autoComplete="tel"
+                      maxLength={30}
                       value={formData.telefono}
                       onChange={handleChange}
                       placeholder="+52 123 456 7890"
@@ -166,6 +186,8 @@ const Contacto = () => {
                     <Form.Control
                       type="text"
                       name="asunto"
+                      autoComplete="off"
+                      maxLength={120}
                       value={formData.asunto}
                       onChange={handleChange}
                       placeholder="¿En qué podemos ayudarte?"
@@ -183,12 +205,17 @@ const Contacto = () => {
                     <Form.Control
                       as="textarea"
                       name="mensaje"
+                      autoComplete="off"
+                      maxLength={1000}
+                      required
                       rows={6}
                       value={formData.mensaje}
+                      isInvalid={Boolean(fieldErrors.mensaje)}
                       onChange={handleChange}
                       placeholder="Escribe tu mensaje aquí..."
                       style={{ ...inputStyle, resize: 'vertical' }}
                     />
+                    <Form.Control.Feedback type="invalid">{fieldErrors.mensaje}</Form.Control.Feedback>
                   </Form.Group>
                 </Col>
 

@@ -65,7 +65,14 @@ module.exports = {
     port: 5173,
     hot: true,
     historyApiFallback: true,
-    open: true
+    open: true,
+    proxy: [
+      {
+        context: ['/api'],
+        target: 'http://localhost:8080',
+        changeOrigin: true,
+      },
+    ],
   },
   devtool: 'source-map'
 };

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Container, Row, Col, Card, Button, Badge } from 'react-bootstrap';
+import { Alert, Container, Row, Col, Card, Button, Badge } from 'react-bootstrap';
 import { Link } from 'react-router-dom';
 import { ProductService, addToCart } from '../services/dataService';
 
@@ -9,19 +9,22 @@ const ProductList = () => {
   const [activeProductId, setActiveProductId] = useState(null);
   const [hoveredImageIndex, setHoveredImageIndex] = useState(0);
   const [notification, setNotification] = useState(null);
+  const [error, setError] = useState('');
 
   useEffect(() => {
+    let active = true;
     const loadProducts = async () => {
       try {
         const data = await ProductService.getAll();
-        setProducts(data);
-      } catch (error) {
-        console.error("Error cargando productos:", error);
+        if (active) setProducts(data);
+      } catch (requestError) {
+        if (active) setError(requestError.message);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
     loadProducts();
+    return () => { active = false; };
   }, []);
 
   const getProductImages = (productName) => {
@@ -60,6 +63,7 @@ const ProductList = () => {
           </Badge>
         </div>
       )}
+      {error && <Alert variant="danger" role="alert">{error}</Alert>}
       <h2 className="text-center my-4 catalog-title">Nuestro Catálogo Outdoor</h2>
       <Row>
         {products.length > 0 ? (

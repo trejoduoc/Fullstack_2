@@ -1,37 +1,38 @@
 import React, { useState, useEffect } from 'react';
 import { Navbar, Nav, Container, Badge } from 'react-bootstrap';
 import { Link, useNavigate } from 'react-router-dom';
+import { useAuth } from '../auth/useAuth';
 
 const AppNavbar = () => {
   const [cartCount, setCartCount] = useState(0);
-  const [currentUser, setCurrentUser] = useState(null);
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
 
   useEffect(() => {
-    const updateAll = () => {
-      // Actualizar contador de carrito
+    const updateCartCount = () => {
       const cart = JSON.parse(localStorage.getItem('nomadico_cart') || '[]');
       const total = cart.reduce((acc, item) => acc + item.quantity, 0);
       setCartCount(total);
-
-      // Actualizar usuario activo
-      const user = JSON.parse(localStorage.getItem('nomadico_user') || 'null');
-      setCurrentUser(user);
     };
 
-    updateAll();
-    window.addEventListener('storage', updateAll);
-    const interval = setInterval(updateAll, 500);
+    updateCartCount();
+    window.addEventListener('storage', updateCartCount);
+    window.addEventListener('nomadico:cart-updated', updateCartCount);
+    const interval = setInterval(updateCartCount, 500);
 
     return () => {
-      window.removeEventListener('storage', updateAll);
+      window.removeEventListener('storage', updateCartCount);
+      window.removeEventListener('nomadico:cart-updated', updateCartCount);
       clearInterval(interval);
     };
   }, []);
 
-  const handleLogout = () => {
-    localStorage.removeItem('nomadico_user');
-    setCurrentUser(null);
+  const handleLogout = async () => {
+    try {
+      await logout();
+    } catch {
+      // La sesión local también se limpia si el servidor no está disponible.
+    }
     navigate('/');
   };
 
@@ -46,13 +47,12 @@ const AppNavbar = () => {
             <Nav.Link as={Link} to="/productos">Productos</Nav.Link>
             <Nav.Link as={Link} to="/contacto">Contacto</Nav.Link>
 
-            {/* Espacio dinámico: Aquí aparece "Hola, Sebastian/Admin" o "Iniciar Sesión" */}
-            {currentUser ? (
+            {user ? (
               <Nav.Link className="text-warning fw-bold px-3">
-                Hola, {currentUser.name} {currentUser.role === 'admin' ? '🔑' : '🌲'}
+                Hola, {user.username} {user.role === 'ADMIN' ? '🔑' : '🌲'}
               </Nav.Link>
             ) : (
-              <Nav.Link as={Link} to="/admin">Iniciar Sesión 🔑</Nav.Link>
+              <Nav.Link as={Link} to="/login">Iniciar Sesión 🔑</Nav.Link>
             )}
 
             <Nav.Link as={Link} to="/carrito" className="position-relative px-3">
@@ -69,11 +69,11 @@ const AppNavbar = () => {
               )}
             </Nav.Link>
 
-            {currentUser && currentUser.role === 'admin' && (
+            {user && user.role === 'ADMIN' && (
               <Nav.Link as={Link} to="/admin">Admin 🛠️</Nav.Link>
             )}
 
-            {currentUser && (
+            {user && (
               <Nav.Link onClick={handleLogout} className="text-white-50 ms-2" style={{ cursor: 'pointer', fontSize: '0.8rem' }}>
                 Cerrar Sesión
               </Nav.Link>
