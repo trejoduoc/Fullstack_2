@@ -99,7 +99,6 @@ docker-compose.yml
 
 ## Integrantes
 
-- Luis Cifuentes Paves
 - Leonard Hernandez
 - Matias Pinto Barria
 - Sebastián Trejo Venegas
