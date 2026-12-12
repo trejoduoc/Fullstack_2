@@ -86,11 +86,6 @@ Desde la raíz, `docker compose build backend` ejecuta `mvn verify`, incluidas l
 
 Las validaciones responden `400`, los recursos inexistentes `404`, una sesión ausente `401` y un token CSRF faltante o inválido `403`.
 
-## Requisitos y entregables del examen
-
-La pauta reparte la evaluación entre implementación técnica (40 %), informe técnico (27 %) y exposición/demo (33 %). Solicita un ZIP de frontend/backend sin `node_modules` ni `target`, enlaces a repositorios, informe técnico PDF y video o enlace de demostración. No identifica una presentación PowerPoint como entregable obligatorio. La suite Jest supera el mínimo indicado de 20 pruebas.
-
-Los PDF de examen y rúbrica están excluidos por `.gitignore`; tampoco se incluyen dependencias ni artefactos generados. Los ZIP separados de frontend y backend se entregan aparte y no se suben al repositorio; el informe técnico PDF y el video/enlace de demostración siguen pendientes. La ficha técnica actualizada está en `bitacora/especificacion_tecnica.md`; sirve como base para esos entregables.
 
 ## Estructura relevante
 
